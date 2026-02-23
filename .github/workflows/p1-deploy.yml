@@ -60,10 +60,9 @@ jobs:
 
       - name: Download WASM
         run: |
-          MODEL_DIR="dist/Qwen3-4B-q4f16_1-MLC"
-          WASM_URL="https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_80/Qwen2.5-Coder-3B-Instruct-q4f16_1-ctx4k_cs1k-webgpu.wasm"
-          curl -L -o "$MODEL_DIR/resolve/main/qwen3_4b_lib.wasm" "$WASM_URL"
-          cp "$MODEL_DIR/resolve/main/qwen3_4b_lib.wasm" "$MODEL_DIR/qwen3_4b_lib.wasm"
+          MODEL_DIR="dist/Qwen3-4B-q4f16_1-MLC/resolve/main"
+          WASM_URL="https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_80/Qwen3-4B-q4f16_1-ctx4k_cs1k-webgpu.wasm"
+          curl -L -o "$MODEL_DIR/Qwen3-4B-q4f16_1-ctx4k_cs1k-webgpu.wasm" "$WASM_URL"
 
       - name: Setup Pages
         uses: actions/configure-pages@v4
