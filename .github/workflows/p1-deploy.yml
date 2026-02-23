@@ -1,0 +1,74 @@
+name: Deploy Qwen3-4B P1 (Shards 0-19)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create Models Directory
+        run: mkdir -p dist/Qwen3-4B-q4f16_1-MLC/resolve/main
+
+      - name: Download Configs & Shards 0-19
+        run: |
+          MODEL_DIR="dist/Qwen3-4B-q4f16_1-MLC/resolve/main"
+          HF_BASE="https://huggingface.co/mlc-ai/Qwen3-4B-q4f16_1-MLC/resolve/main"
+          
+          curl -L -o "$MODEL_DIR/mlc-chat-config.json" "$HF_BASE/mlc-chat-config.json"
+          curl -L -o "$MODEL_DIR/tokenizer.json" "$HF_BASE/tokenizer.json"
+          curl -L -o "$MODEL_DIR/tokenizer_config.json" "$HF_BASE/tokenizer_config.json"
+          curl -L -o "$MODEL_DIR/ndarray-cache.json" "$HF_BASE/ndarray-cache.json"
+          curl -L -o "$MODEL_DIR/vocab.json" "$HF_BASE/vocab.json"
+          curl -L -o "$MODEL_DIR/merges.txt" "$HF_BASE/merges.txt"
+          curl -L -o "$MODEL_DIR/tensor-cache.json" "$HF_BASE/tensor-cache.json"
+          
+          for i in {0..19}; do
+            curl -L -s -o "$MODEL_DIR/params_shard_${i}.bin" "$HF_BASE/params_shard_${i}.bin"
+          done
+
+      - name: Patch manifests for P2 and P3
+        run: |
+          MODEL_DIR="dist/Qwen3-4B-q4f16_1-MLC/resolve/main"
+          USER="${{ github.repository_owner }}"
+          P2_BASE="https://${USER}.github.io/ai-models-q3-4b-p2/Qwen3-4B-q4f16_1-MLC/resolve/main"
+          P3_BASE="https://${USER}.github.io/ai-models-q3-4b-p3/Qwen3-4B-q4f16_1-MLC/resolve/main"
+          
+          python3 -c "
+          import json, os
+          path_ndarray = '$MODEL_DIR/ndarray-cache.json'
+          path_tensor = '$MODEL_DIR/tensor-cache.json'
+          for p in [path_ndarray, path_tensor]:
+              if not os.path.exists(p): continue
+              with open(p, 'r') as f: data = json.load(f)
+              for r in data.get('records', []):
+                  s = r.get('dataPath')
+                  if s and s.startswith('params_shard_'):
+                      num = int(s.split('_')[2].split('.')[0])
+                      if 20 <= num <= 44: r['dataPath'] = f'$P2_BASE/{s}'
+                      elif num >= 45: r['dataPath'] = f'$P3_BASE/{s}'
+              with open(p, 'w') as f: json.dump(data, f, indent=2)
+          "
+
+      - name: Download WASM
+        run: |
+          MODEL_DIR="dist/Qwen3-4B-q4f16_1-MLC"
+          WASM_URL="https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_80/Qwen2.5-Coder-3B-Instruct-q4f16_1-ctx4k_cs1k-webgpu.wasm"
+          curl -L -o "$MODEL_DIR/resolve/main/qwen3_4b_lib.wasm" "$WASM_URL"
+          cp "$MODEL_DIR/resolve/main/qwen3_4b_lib.wasm" "$MODEL_DIR/qwen3_4b_lib.wasm"
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with: { path: 'dist' }
+      - name: Deploy
+        uses: actions/deploy-pages@v4
